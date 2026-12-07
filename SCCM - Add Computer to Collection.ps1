@@ -7,6 +7,7 @@
 # v 1.0 Initial Release
 # v 2.0 Migrated to Code Template V 2.0 (au2mator Hook, a2m_ variables, KeyVault/Stored/Other authentication,
 #       multi language mails via Graph API or SMTP, log levels)
+# v 2.1 Bugfixes: Get-WmiObject with -ErrorAction Stop, EN error text grammar
 #
 # Init Release: 25.05.2021
 # Last Update: 07.12.2026
@@ -823,8 +824,9 @@ Function Get-EndUserText {
     $Phrases_EN = @{
         "Success_au2matorReturn"   = "Computer {Computer} added to Collection {Collection}"
         "Success_AdditionalHTML"   = "Computer {Computer} added to Collection {Collection}<br>"
-        "AddFailed_au2matorReturn" = "Error on adding to Computer to Collection, Error: {Error}"
-        "AddFailed_AdditionalHTML" = "Error on adding to Computer to Collection<br>Error: {Error}"
+        # Fix v2.1: grammar ("adding to Computer")
+        "AddFailed_au2matorReturn" = "Error on adding Computer to Collection, Error: {Error}"
+        "AddFailed_AdditionalHTML" = "Error on adding Computer to Collection<br>Error: {Error}"
         "GetFailed_au2matorReturn" = "Error to get Computer from SCCM, Error: {Error}"
         "GetFailed_AdditionalHTML" = "Error to get Computer from SCCM<br>Error: {Error}"
     }
@@ -1022,7 +1024,7 @@ try {
     $ADComputer = Get-ADComputer -Identity $c_Computer
 
     Write-au2matorLog -Type INFO -Text "Find  Computer in SCCM"
-    $CMComputer = Get-WmiObject -ComputerName $SiteServer -Namespace "root\SMS\site_$CMSiteCode" -Class "SMS_R_System" -Filter "Name = '$($($ADComputer.Name).replace('\','\\'))'" | select name, resourceid
+    $CMComputer = Get-WmiObject -ComputerName $SiteServer -Namespace "root\SMS\site_$CMSiteCode" -Class "SMS_R_System" -Filter "Name = '$($($ADComputer.Name).replace('\','\\'))'" -ErrorAction Stop | select name, resourceid # Fix v2.1: -ErrorAction Stop so WMI errors reach the catch block
     Write-au2matorLog -Type INFO -Text "Found the Computer from CM: $($CMComputer.ResourceID)"
 
     try {
@@ -1049,7 +1051,7 @@ try {
         $a2m_Status = "COMPLETED"
     }
     catch {
-        Write-au2matorLog -Type ERROR -Text "Error on adding to Computer to Collection, Error: $($_.Exception.Message)"
+        Write-au2matorLog -Type ERROR -Text "Error on adding Computer to Collection, Error: $($_.Exception.Message)" # Fix v2.1: grammar
         $a2m_au2matorReturn = Get-EndUserText -Language $TargetUser_Language -Key "AddFailed" -Type au2matorReturn -Placeholders @{ Error = $_.Exception.Message }
         $a2m_AdditionalHTML = Get-EndUserText -Language $TargetUser_Language -Key "AddFailed" -Type AdditionalHTML -Placeholders @{ Error = $_.Exception.Message }
         $a2m_Status = "ERROR"
